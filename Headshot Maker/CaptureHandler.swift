@@ -1,6 +1,6 @@
 //
 //  CaptureHandler.swift
-//  HeadShotCapture
+//  Headshot Maker
 //
 //  Created by Ari Everett on 3/18/26.
 //
@@ -38,18 +38,29 @@ class CaptureHandler: NSObject {
         }
         
         configureSession()
-         
         devices = discoverCaptureDevices()
     }
     
     func start() {
-        session.startRunning()
-        isSessionRunning = true
+        Task.detached { [session] in
+            if !session.isRunning {
+                session.startRunning()
+            }
+            await MainActor.run {
+                self.isSessionRunning = true
+            }
+        }
     }
     
     func stop() {
-        session.stopRunning()
-        isSessionRunning = false
+        Task.detached { [session] in
+            if session.isRunning {
+                session.stopRunning()
+            }
+            await MainActor.run {
+                self.isSessionRunning = false
+            }
+        }
     }
     
     func capturePhoto() async -> UIImage? {
@@ -79,16 +90,42 @@ class CaptureHandler: NSObject {
     }
     
     private func discoverCaptureDevices() -> [AVCaptureDevice] {
-        let deviceTypes: [AVCaptureDevice.DeviceType] = [
-            .builtInWideAngleCamera,
-            .builtInUltraWideCamera,
-            .builtInTelephotoCamera,
-            .builtInDualCamera,
-            .builtInTripleCamera,
+        let candidates: [(AVCaptureDevice.DeviceType, AVCaptureDevice.Position)] = [
+            (.builtInWideAngleCamera, .front),
+            (.builtInUltraWideCamera, .front),
+            (.builtInWideAngleCamera, .back),
+            (.builtInUltraWideCamera, .back),
+            (.builtInTelephotoCamera, .back)
         ]
-        let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: deviceTypes, mediaType: .video,
-                                                         position: .unspecified)
-        return discovery.devices
+        
+        var discovered: [AVCaptureDevice] = []
+        
+        for (type, position) in candidates {
+            if let device = AVCaptureDevice.default(type, for: .video, position: position) {
+                if !discovered.contains(where: { $0.uniqueID == device.uniqueID }) {
+                    discovered.append(device)
+                }
+            }
+        }
+        
+        return discovered
+    }
+    
+    func cameraDisplayName(for device: AVCaptureDevice) -> String {
+        switch (device.position, device.deviceType) {
+        case (.front, .builtInWideAngleCamera):
+            return "Front Camera"
+        case (.front, .builtInUltraWideCamera):
+            return "Front Camera - Wide"
+        case (.back, .builtInWideAngleCamera):
+            return "Back Camera"
+        case (.back, .builtInUltraWideCamera):
+            return "Back Camera - Wide"
+        case (.back, .builtInTelephotoCamera):
+            return "Back Camera - Zoom"
+        default:
+            return device.localizedName
+        }
     }
     
     func changeCameraInput(device: AVCaptureDevice) {
