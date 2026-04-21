@@ -39,9 +39,6 @@ struct CaptureView: View {
         .onAppear {
             capture.start()
             
-            if let frontDevice = sortedDevices.first(where: { $0.position == .front }) {
-                capture.changeCameraInput(device: frontDevice)
-            }
         }
         .onDisappear {
             capture.stop()
@@ -101,7 +98,7 @@ struct CaptureView: View {
         case (.back, .builtInUltraWideCamera):
             return "Back Camera - Wide"
         case (.back, .builtInTelephotoCamera):
-            return "Back Camera - Zoom 2x"
+            return "Back Camera - Zoom"
         default:
             return device.localizedName
         }

@@ -21,7 +21,12 @@ class CaptureHandler: NSObject {
     private var currentCaptureDevice: AVCaptureDevice?
     private let savedDeviceKey = "CurrentCaptureDevice"
     
+    //speed things up?
+    private var hasConfiguredSession = false
+    
     func setup() async {
+        if hasConfiguredSession { return }
+
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         switch status {
         case .authorized:
@@ -36,9 +41,10 @@ class CaptureHandler: NSObject {
             cameraAccessDenied = true
             return
         }
-        
+
         configureSession()
         devices = discoverCaptureDevices()
+        hasConfiguredSession = true
     }
     
     func start() {
@@ -51,7 +57,7 @@ class CaptureHandler: NSObject {
             }
         }
     }
-    
+
     func stop() {
         Task.detached { [session] in
             if session.isRunning {
@@ -203,7 +209,26 @@ extension CaptureHandler: AVCapturePhotoCaptureDelegate {
             return
         }
         
-        photoContinuation?.resume(returning: image)
+        let finalImage: UIImage
+        if currentCaptureDevice?.position == .front {
+            finalImage = mirrorImageHorizontally(image)
+        } else {
+            finalImage = image
+        }
+        
+        photoContinuation?.resume(returning: finalImage)
         photoContinuation = nil
+    }
+    
+    private func mirrorImageHorizontally(_ image: UIImage) -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: image.size)
+        return renderer.image { context in
+            let cgContext = context.cgContext
+            
+            cgContext.translateBy(x: image.size.width, y: 0)
+            cgContext.scaleBy(x: -1, y: 1)
+            
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
     }
 }

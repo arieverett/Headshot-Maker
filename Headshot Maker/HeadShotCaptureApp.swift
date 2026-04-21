@@ -10,7 +10,7 @@ import SwiftUI
 @main
 struct HeadShotCaptureApp: App {
     @State private var capture = CaptureHandler()
-
+    
     var body: some Scene {
         WindowGroup {
             ContentView()

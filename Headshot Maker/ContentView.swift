@@ -12,9 +12,10 @@ struct ContentView: View {
     @State private var processedPhoto: UIImage?
     @State private var selectedBackground: BackgroundChoice = .original
     @State private var isProcessing = false
-
+    @State private var showingCaptureView = false
+    
     private let processor = HeadshotProcessor()
-
+    
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -31,7 +32,7 @@ struct ContentView: View {
                                         .stroke(.white, lineWidth: 3)
                                 )
                                 .shadow(radius: 10)
-
+                            
                             Button {
                                 sourcePhoto = nil
                                 processedPhoto = nil
@@ -54,11 +55,11 @@ struct ContentView: View {
                                 VStack(spacing: 14) {
                                     Image(systemName: "person.crop.square")
                                         .font(.system(size: 48))
-
+                                    
                                     Text("Capture a photo to create your headshot")
                                         .font(.headline)
                                         .multilineTextAlignment(.center)
-
+                                    
                                     VStack(alignment: .leading, spacing: 8) {
                                         Text("1. Just one person in the photo, selfie or someone else")
                                         Text("2. Have the subject stand in a place with good lighting and good contrast or distance from the background")
@@ -75,11 +76,11 @@ struct ContentView: View {
                                 .padding(.horizontal, 24)
                             }
                     }
-
+                    
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Background Color")
                             .font(.title2)
-
+                        
                         HStack(spacing: 16) {
                             ForEach(BackgroundChoice.allCases) { choice in
                                 Button {
@@ -97,7 +98,7 @@ struct ContentView: View {
                                                     RoundedRectangle(cornerRadius: 10)
                                                         .stroke(.black, lineWidth: 1.5)
                                                 )
-
+                                            
                                             Text("Clear")
                                                 .font(.caption2)
                                                 .foregroundStyle(.black)
@@ -114,7 +115,7 @@ struct ContentView: View {
                                             Circle()
                                                 .fill(choice.color)
                                                 .frame(width: 42, height: 42)
-
+                                            
                                             if selectedBackground == choice {
                                                 Circle()
                                                     .stroke(.primary, lineWidth: 3)
@@ -126,7 +127,7 @@ struct ContentView: View {
                                 .buttonStyle(.plain)
                             }
                         }
-
+                        
                         if isProcessing {
                             ProgressView("Updating background...")
                         }
@@ -141,12 +142,15 @@ struct ContentView: View {
                     await updateProcessedPhoto()
                 }
             }
+            .sheet(isPresented: $showingCaptureView) {
+                CaptureView(photo: $sourcePhoto)
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Spacer()
-
-                    NavigationLink {
-                        CaptureView(photo: $sourcePhoto)
+                    
+                    Button {
+                        showingCaptureView = true
                     } label: {
                         Image(systemName: "camera.fill")
                             .font(.system(size: 28))
@@ -155,16 +159,16 @@ struct ContentView: View {
                             .background(Circle().fill(.black))
                     }
                     .buttonStyle(.plain)
-
+                    
                     Spacer()
-
+                    
                     Menu {
                         Button("Save to Photo Library", systemImage: "photo") {
                             guard let image = processedPhoto ?? sourcePhoto else { return }
                             let imageSaver = ImageSaver()
                             imageSaver.writeToPhotoAlbum(image: image)
                         }
-
+                        
                         Button("Save JPEG to Documents", systemImage: "square.and.arrow.down") {
                             guard let image = processedPhoto ?? sourcePhoto else { return }
                             exportJpegToDocuments(image: image, filename: "headshot-maker.jpg", quality: 0.95)
@@ -176,18 +180,18 @@ struct ContentView: View {
             }
         }
     }
-
+    
     private func updateProcessedPhoto() async {
         guard let sourcePhoto else {
             processedPhoto = nil
             return
         }
-
+        
         if selectedBackground == .original {
             processedPhoto = sourcePhoto
             return
         }
-
+        
         isProcessing = true
         let color = selectedBackground.uiColor
         processedPhoto = await processor.makeHeadshot(from: sourcePhoto, backgroundColor: color)
@@ -202,9 +206,9 @@ enum BackgroundChoice: String, CaseIterable, Identifiable {
     case red
     case green
     case blue
-
+    
     var id: String { rawValue }
-
+    
     var color: Color {
         switch self {
         case .original: return .clear
@@ -215,7 +219,7 @@ enum BackgroundChoice: String, CaseIterable, Identifiable {
         case .blue: return .blue
         }
     }
-
+    
     var uiColor: UIColor {
         switch self {
         case .original: return .clear
