@@ -2,7 +2,7 @@
 //  HeadshotProcessor.swift
 //  Headshot Maker
 //
-//  Created by Ari Everett on 4/21/26.
+//  Created by Ari Everett on 4/13/26.
 //
 
 import Foundation
